@@ -7,6 +7,7 @@ extern TextLayer *s_sleep_layer;
 extern TextLayer *s_rhr_layer;
 extern TextLayer *s_shr_layer;
 extern TextLayer *s_score_layer;
+extern TextLayer *s_spo2_layer;
 #if PBL_PLATFORM_TYPE_CURRENT == PlatformTypeEmery
 extern TextLayer *s_hrv_rmssd_layer;
 extern TextLayer *s_hrv_sdnn_layer;

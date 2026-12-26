@@ -13,6 +13,7 @@ TextLayer *s_sleep_layer;
 TextLayer *s_rhr_layer;
 TextLayer *s_shr_layer;
 TextLayer *s_score_layer;
+TextLayer *s_spo2_layer;
 TextLayer *s_hrv_rmssd_layer;
 TextLayer *s_hrv_sdnn_layer;
 TextLayer *s_status_layer;
@@ -24,6 +25,7 @@ static char s_sleep_buf[32];
 static char s_rhr_buf[32];
 static char s_shr_buf[32];
 static char s_score_buf[32];
+static char s_spo2_buf[32];
 static char s_status_buf[64];
 static char s_hrv_rmssd_buf[32];
 static char s_hrv_sdnn_buf[32];
@@ -45,6 +47,7 @@ void update_display(void) {
     text_layer_set_text(s_rhr_layer, "");
     text_layer_set_text(s_shr_layer, "");
     text_layer_set_text(s_score_layer, "");
+    text_layer_set_text(s_spo2_layer, "");
     return;
   }
   int steps = get_steps_today();
@@ -95,6 +98,10 @@ void update_display(void) {
   if (s_cached_y.sleepScore > 0) snprintf(s_score_buf, sizeof(s_score_buf), "Sleep Score %d", s_cached_y.sleepScore);
   else snprintf(s_score_buf, sizeof(s_score_buf), "Sleep Score --");
   text_layer_set_text(s_score_layer, s_score_buf);
+  if (s_cached_y.spo2 > 0) snprintf(s_spo2_buf, sizeof(s_spo2_buf), "SpO2 %d%%", s_cached_y.spo2);
+  else if (s_cached_t.spo2 > 0) snprintf(s_spo2_buf, sizeof(s_spo2_buf), "SpO2 %d%%", s_cached_t.spo2);
+  else snprintf(s_spo2_buf, sizeof(s_spo2_buf), "SpO2 --");
+  text_layer_set_text(s_spo2_layer, s_spo2_buf);
 #if PBL_PLATFORM_TYPE_CURRENT == PlatformTypeEmery
   if (s_cached_t.hrv > 0) {
     snprintf(s_hrv_rmssd_buf, sizeof(s_hrv_rmssd_buf), "RMSSD %dms", s_cached_t.hrv);
@@ -175,13 +182,28 @@ void window_load(Window *window) {
   text_layer_set_font(s_hrv_sdnn_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18));
   text_layer_set_text_alignment(s_hrv_sdnn_layer, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(s_hrv_sdnn_layer));
-#endif
+  s_spo2_layer = text_layer_create(GRect(0, 166, w, 18));
+  text_layer_set_background_color(s_spo2_layer, GColorClear);
+  text_layer_set_text_color(s_spo2_layer, GColorLightGray);
+  text_layer_set_font(s_spo2_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18));
+  text_layer_set_text_alignment(s_spo2_layer, GTextAlignmentCenter);
+  layer_add_child(root, text_layer_get_layer(s_spo2_layer));
   s_status_layer = text_layer_create(GRect(5, bounds.size.h - 38, bounds.size.w - 10, 18));
+#else
+  s_spo2_layer = text_layer_create(GRect(0, 126, w, 18));
+  text_layer_set_background_color(s_spo2_layer, GColorClear);
+  text_layer_set_text_color(s_spo2_layer, GColorLightGray);
+  text_layer_set_font(s_spo2_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18));
+  text_layer_set_text_alignment(s_spo2_layer, GTextAlignmentCenter);
+  layer_add_child(root, text_layer_get_layer(s_spo2_layer));
+  s_status_layer = text_layer_create(GRect(5, bounds.size.h - 20, bounds.size.w - 10, 18));
+#endif
   text_layer_set_background_color(s_status_layer, GColorClear);
   text_layer_set_text_color(s_status_layer, GColorLightGray);
   text_layer_set_font(s_status_layer, fonts_get_system_font(FONT_KEY_GOTHIC_14));
   text_layer_set_text_alignment(s_status_layer, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(s_status_layer));
+#if PBL_PLATFORM_TYPE_CURRENT == PlatformTypeEmery
   TextLayer *hint = text_layer_create(GRect(0, bounds.size.h - 20, w, 16));
   text_layer_set_background_color(hint, GColorClear);
   text_layer_set_text_color(hint, GColorLightGray);
@@ -189,6 +211,7 @@ void window_load(Window *window) {
   text_layer_set_text_alignment(hint, GTextAlignmentCenter);
   text_layer_set_text(hint, "SELECT to sync");
   layer_add_child(root, text_layer_get_layer(hint));
+#endif
   time_t now = time(NULL);
   struct tm *t = localtime(&now);
   tick_handler(t, MINUTE_UNIT);
@@ -230,6 +253,7 @@ void window_unload(Window *window) {
   text_layer_destroy(s_rhr_layer);
   text_layer_destroy(s_shr_layer);
   text_layer_destroy(s_score_layer);
+  text_layer_destroy(s_spo2_layer);
 #if PBL_PLATFORM_TYPE_CURRENT == PlatformTypeEmery
   text_layer_destroy(s_hrv_rmssd_layer);
   text_layer_destroy(s_hrv_sdnn_layer);
