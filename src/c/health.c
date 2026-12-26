@@ -165,6 +165,16 @@ int query_day(time_t start, time_t end, WellnessDay *out) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "HRV none for %s (rmssd %d sdnn %d date %d)", out->date, has_rmssd, has_sdnn, has_date);
   }
   #endif
+  out->spo2 = 0;
+  if (persist_exists(KEY_SPO2_NIGHT_AVG) && persist_exists(KEY_SPO2_NIGHT_DATE)) {
+    char spo2_date[12]; persist_read_string(KEY_SPO2_NIGHT_DATE, spo2_date, sizeof(spo2_date));
+    if (strcmp(spo2_date, out->date) == 0) {
+      out->spo2 = persist_read_int(KEY_SPO2_NIGHT_AVG);
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "SpO2 nightly %d date %s", out->spo2, spo2_date);
+    } else {
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "SpO2 date mismatch %s vs %s — skipping", spo2_date, out->date);
+    }
+  }
   bool hrSensor = has_hr_sensor();
   if (!hrSensor) {
     out->rhr = 0;

@@ -31,6 +31,7 @@ void send_wellness(WellnessDay *y, WellnessDay *t) {
     dict_write_int(out, MESSAGE_KEY_Y_QUALITY, &y->sleepQuality, sizeof(y->sleepQuality), true);
     dict_write_int(out, MESSAGE_KEY_Y_HRV, &y->hrv, sizeof(y->hrv), true);
     dict_write_int(out, MESSAGE_KEY_Y_HRVSDNN, &y->hrvSDNN, sizeof(y->hrvSDNN), true);
+    dict_write_int(out, MESSAGE_KEY_Y_SPO2, &y->spo2, sizeof(y->spo2), true);
     dict_write_cstring(out, MESSAGE_KEY_Y_DATE, y->date);
   }
   if (t) {
@@ -42,6 +43,7 @@ void send_wellness(WellnessDay *y, WellnessDay *t) {
     dict_write_int(out, MESSAGE_KEY_T_QUALITY, &t->sleepQuality, sizeof(t->sleepQuality), true);
     dict_write_int(out, MESSAGE_KEY_T_HRV, &t->hrv, sizeof(t->hrv), true);
     dict_write_int(out, MESSAGE_KEY_T_HRVSDNN, &t->hrvSDNN, sizeof(t->hrvSDNN), true);
+    dict_write_int(out, MESSAGE_KEY_T_SPO2, &t->spo2, sizeof(t->spo2), true);
     dict_write_cstring(out, MESSAGE_KEY_T_DATE, t->date);
   }
   int32_t cmd = 0;
@@ -71,6 +73,7 @@ bool send_queued(char *synced_date, size_t len) {
   if (persist_exists(KEY_QUEUED_Y_QUALITY)) y.sleepQuality = persist_read_int(KEY_QUEUED_Y_QUALITY);
   if (persist_exists(KEY_QUEUED_Y_HRV)) y.hrv = persist_read_int(KEY_QUEUED_Y_HRV);
   if (persist_exists(KEY_QUEUED_Y_HRVSDNN)) y.hrvSDNN = persist_read_int(KEY_QUEUED_Y_HRVSDNN);
+  if (persist_exists(KEY_QUEUED_Y_SPO2)) y.spo2 = persist_read_int(KEY_QUEUED_Y_SPO2);
   if (persist_exists(KEY_QUEUED_T_DATE)) {
     persist_read_string(KEY_QUEUED_T_DATE, tt.date, sizeof(tt.date));
     tt.steps = persist_read_int(KEY_QUEUED_T_STEPS);
@@ -81,6 +84,7 @@ bool send_queued(char *synced_date, size_t len) {
     if (persist_exists(KEY_QUEUED_T_QUALITY)) tt.sleepQuality = persist_read_int(KEY_QUEUED_T_QUALITY);
     if (persist_exists(KEY_QUEUED_T_HRV)) tt.hrv = persist_read_int(KEY_QUEUED_T_HRV);
     if (persist_exists(KEY_QUEUED_T_HRVSDNN)) tt.hrvSDNN = persist_read_int(KEY_QUEUED_T_HRVSDNN);
+    if (persist_exists(KEY_QUEUED_T_SPO2)) tt.spo2 = persist_read_int(KEY_QUEUED_T_SPO2);
   }
   if (y.date[0] == '\0' && tt.date[0] == '\0') return false;
   if (y.date[0] && len > 0) {
@@ -102,6 +106,7 @@ void queue_wellness(WellnessDay *y, WellnessDay *t) {
     persist_write_int(KEY_QUEUED_Y_QUALITY, y->sleepQuality);
     persist_write_int(KEY_QUEUED_Y_HRV, y->hrv);
     persist_write_int(KEY_QUEUED_Y_HRVSDNN, y->hrvSDNN);
+    persist_write_int(KEY_QUEUED_Y_SPO2, y->spo2);
   } else {
     persist_delete(KEY_QUEUED_Y_DATE);
   }
@@ -115,6 +120,7 @@ void queue_wellness(WellnessDay *y, WellnessDay *t) {
     persist_write_int(KEY_QUEUED_T_QUALITY, t->sleepQuality);
     persist_write_int(KEY_QUEUED_T_HRV, t->hrv);
     persist_write_int(KEY_QUEUED_T_HRVSDNN, t->hrvSDNN);
+    persist_write_int(KEY_QUEUED_T_SPO2, t->spo2);
   } else {
     persist_delete(KEY_QUEUED_T_DATE);
   }

@@ -93,6 +93,7 @@ Pebble.addEventListener("appmessage", function(e) {
       if (typeof p.Y_QUALITY !== "undefined" && parseInt(p.Y_QUALITY, 10) > 0) r.sleepQuality = parseInt(p.Y_QUALITY, 10);
       if (typeof p.Y_HRV !== "undefined" && parseInt(p.Y_HRV, 10) > 0) r.hrv = parseInt(p.Y_HRV, 10);
       if (typeof p.Y_HRVSDNN !== "undefined" && parseInt(p.Y_HRVSDNN, 10) > 0) r.hrvSDNN = parseInt(p.Y_HRVSDNN, 10);
+      if (typeof p.Y_SPO2 !== "undefined" && parseInt(p.Y_SPO2, 10) > 0) r.spO2 = parseInt(p.Y_SPO2, 10);
       records.push(r);
     }
     if (hasT) {
@@ -105,6 +106,7 @@ Pebble.addEventListener("appmessage", function(e) {
       if (typeof p.T_QUALITY !== "undefined" && parseInt(p.T_QUALITY, 10) > 0) r2.sleepQuality = parseInt(p.T_QUALITY, 10);
       if (typeof p.T_HRV !== "undefined" && parseInt(p.T_HRV, 10) > 0) r2.hrv = parseInt(p.T_HRV, 10);
       if (typeof p.T_HRVSDNN !== "undefined" && parseInt(p.T_HRVSDNN, 10) > 0) r2.hrvSDNN = parseInt(p.T_HRVSDNN, 10);
+      if (typeof p.T_SPO2 !== "undefined" && parseInt(p.T_SPO2, 10) > 0) r2.spO2 = parseInt(p.T_SPO2, 10);
       records.push(r2);
     }
     if (records.length === 0) sendStatus("ERR no data");

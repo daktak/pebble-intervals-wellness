@@ -1,6 +1,6 @@
 # Intervals Wellness for Pebble
 
-Daily wellness sync from Pebble Health to [Intervals.icu](https://intervals.icu) — pushes **steps**, **sleep**, **resting HR** and **avg sleeping HR** at your chosen time (default **09:00**) via `health` + `wakeup`.
+Daily wellness sync from Pebble Health to [Intervals.icu](https://intervals.icu) — pushes **steps**, **sleep**, **resting HR**, **avg sleeping HR**, **sleep score/quality**, **HRV** (RMSSD/SDNN) and **overnight SpO2 average** at your chosen time (default **09:00**) via `health` + `wakeup`.
 
 Derived from [pebble-steptember](https://github.com/daktak/pebble-steptember) (scheduling/wakeup) and [pebble_intervals_icu](https://github.com/daktak/pebble_intervals_icu) (Intervals API + Clay).
 
@@ -10,11 +10,14 @@ Derived from [pebble-steptember](https://github.com/daktak/pebble-steptember) (s
 - **Capabilities:** `configurable` + `health` + `wakeup`; `enableMultiJS`
 - **Clay** (`@rebble/clay`) for `API_KEY` and `SYNC_HOUR`/`SYNC_MINUTE` (default `09:00`); athlete is always `0` (authenticated user)
 - **Auth:** `base-64` Basic `API_KEY:<key>` to `https://intervals.icu/api/v1/athlete/0/wellness-bulk`
-- **Core 4 fields** (Pebble → Intervals wellness):
+- **Wellness fields** (Pebble → Intervals wellness):
   - `steps` ← `HealthMetricStepCount`
   - `sleepSecs` ← `HealthMetricSleepSeconds`
   - `restingHR` ← `HealthMetricHeartRateBPM` `Min` aggregated
   - `avgSleepingHR` ← `HealthMetricHeartRateBPM` `Avg` aggregated
+  - `sleepScore` / `sleepQuality` ← derived from sleep duration/restful/HR
+  - `hrv` / `hrvSDNN` ← overnight HRV (RMSSD/SDNN) sampled by worker
+  - `spO2` ← overnight average blood oxygen (%), collected from `HealthEventSpO2Update` (`health_service_peek_spo2_percent()`) during sleep
 - **Both-days push:** at sync time the watch queries `yesterday 00:00–23:59` (final) **and** `today 00:00→now` (live) and `PUT`s one `wellness-bulk` with 2 records `[{id: YYYY-MM-DD, …}]`
 - **Scheduling:** `wakeup_schedule` at `time_start_of_today() + h*3600 + m*60` (local), `+86400` if past; rescheduled on config save and after each fire. Also checks every minute tick so a foreground app syncs without wakeup. Once-per-day dedup via `LAST_SYNC_DATE`, `SELECT` forces immediate sync, `QUEUED_PENDING` retry every 5 min, auto-exit 2s after `OK` if wakeup-launched
 
@@ -46,7 +49,20 @@ Single status screen: time, steps today, sleep today, current HR, status line (`
 
 ## Building
 
-Requires [Pebble SDK 4.33](https://developer.repebble.com/) (`pebble-tool`).
+Requires [Pebble SDK 4.33](https://developer.repebble.com/) (`pebble-tool`) for the stock build, or the **PebbleOS SDK** for SpO2 support.
+
+### With PebbleOS SDK (SpO2 updates)
+
+The SpO2 API (`health_service_peek_spo2_percent` / `HealthEventSpO2Update`) is provided by the PebbleOS SDK build (e.g. `~/git/PebbleOS/build-emery-sdk/sdk`).
+
+```sh
+export PEBBLE_SDK=~/git/PebbleOS/build-emery-sdk/sdk
+cmake -B build -G Ninja
+cmake --build build
+# -> build/pebble-intervals-wellness.pbw
+```
+
+### With pebble-tool (legacy)
 
 ```sh
 pebble build                  # → build/pebble-intervals-wellness.pbw (+ per-platform .bins)
@@ -55,11 +71,13 @@ make build                    # via Makefile wrapper
 make docker-run               # Docker (no local SDK) — mounts src/resources/package.json/wscript
 ```
 
+Note: stock `pebble sdk install latest` does not include the SpO2 API; use the PebbleOS-built SDK for SpO2.
+
 Install: `pebble install --emulator basalt --logs` or `pebble install --phone <ip>`.
 
 ## AppMessage Keys
 
-`Y_STEPS`, `Y_SLEEP`, `Y_RHR`, `Y_SHR`, `Y_DATE`, `T_STEPS`, `T_SLEEP`, `T_RHR`, `T_SHR`, `T_DATE`, `CMD`, `STATUS`, `API_KEY`, `SYNC_HOUR`, `SYNC_MINUTE`
+`Y_STEPS`, `Y_SLEEP`, `Y_RHR`, `Y_SHR`, `Y_SCORE`, `Y_QUALITY`, `Y_HRV`, `Y_HRVSDNN`, `Y_SPO2`, `Y_DATE`, `T_STEPS`, `T_SLEEP`, `T_RHR`, `T_SHR`, `T_SCORE`, `T_QUALITY`, `T_HRV`, `T_HRVSDNN`, `T_SPO2`, `T_DATE`, `CMD`, `STATUS`, `API_KEY`, `SYNC_HOUR`, `SYNC_MINUTE`
 
 `STATUS` values: `OK <date>` / `OK <y>+<t>` on success, `ERR …` (`ERR no API key`, `ERR bad key` (401), `ERR net`, `ERR <http>`), `No Health`, `No outbox`/`No phone`.
 

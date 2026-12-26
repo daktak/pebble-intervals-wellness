@@ -6,6 +6,10 @@
 #define KEY_HRV_RING_CNT 51
 #define KEY_HRV_RING_RMSSD 52
 #define KEY_HRV_RING_SDNN 53
+#define KEY_SPO2_NIGHT_AVG 55
+#define KEY_SPO2_NIGHT_DATE 56
+#define KEY_SPO2_RING_SUM 57
+#define KEY_SPO2_RING_CNT 58
 
 #if PBL_API_EXISTS(health_service_peek_hrv_ppi_ms)
 #define PPI_BUF_SIZE 64
@@ -13,6 +17,7 @@
 #define SLEEP_EVENT_IDLE_SECS (10 * 60)
 #define MIN_BURSTS 4
 #define MIN_SESSION_SECS (2 * 3600)
+#define MIN_SPO2_SAMPLES 1
 
 static bool s_hrv_sampling = false;
 static uint16_t s_ppi_buf[PPI_BUF_SIZE];
@@ -29,6 +34,13 @@ static time_t s_session_start_utc = 0;
 // Static temp arrays to avoid stack allocation
 static int s_tmp_rmssd[BURST_BUF_SIZE];
 static int s_tmp_sdnn[BURST_BUF_SIZE];
+
+#if PBL_API_EXISTS(health_service_peek_spo2_percent)
+static int s_spo2_sum = 0;
+static int s_spo2_cnt = 0;
+static bool s_spo2_finalized = false;
+static bool s_spo2_restore_done = false;
+#endif
 
 static int quickselect_median(int *arr, int n);
 
@@ -170,6 +182,14 @@ static void hrv_event_handler(HealthEventType event, void *ctx) {
       }
     }
   }
+#if PBL_API_EXISTS(health_service_peek_spo2_percent)
+  if (event == HealthEventSpO2Update) {
+    if (sleep_active() && !s_spo2_finalized) {
+      spo2_record_sample();
+    }
+    return;
+  }
+#endif
 }
 
 static void restore_bursts(void) {
@@ -194,6 +214,59 @@ static void restore_bursts(void) {
   s_session_start_utc = time(NULL);
   APP_LOG(APP_LOG_LEVEL_DEBUG, "restore_bursts cnt %d", cnt);
 }
+
+#if PBL_API_EXISTS(health_service_peek_spo2_percent)
+static void restore_spo2(void) {
+  if (!persist_exists(KEY_SPO2_RING_CNT) || !persist_exists(KEY_SPO2_RING_SUM)) {
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "restore_spo2 no ring");
+    return;
+  }
+  int cnt = persist_read_int(KEY_SPO2_RING_CNT);
+  int sum = persist_read_int(KEY_SPO2_RING_SUM);
+  if (cnt <= 0 || sum <= 0 || sum > cnt * 100) {
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "restore_spo2 invalid cnt %d sum %d", cnt, sum);
+    return;
+  }
+  s_spo2_cnt = cnt;
+  s_spo2_sum = sum;
+  APP_LOG(APP_LOG_LEVEL_DEBUG, "restore_spo2 cnt %d sum %d", cnt, sum);
+}
+
+static void spo2_record_sample(void) {
+  uint8_t pct = health_service_peek_spo2_percent();
+  if (pct == 0) return;
+  if (pct < 50 || pct > 100) {
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "spo2 sample out of range %u", pct);
+    return;
+  }
+  s_spo2_sum += (int)pct;
+  s_spo2_cnt++;
+  persist_write_int(KEY_SPO2_RING_SUM, s_spo2_sum);
+  persist_write_int(KEY_SPO2_RING_CNT, s_spo2_cnt);
+  APP_LOG(APP_LOG_LEVEL_DEBUG, "spo2 sample %u avg_cnt %d", pct, s_spo2_cnt);
+}
+
+static void spo2_night_end(struct tm *tick_time) {
+  if (s_spo2_cnt < MIN_SPO2_SAMPLES) {
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "spo2_night_end cnt %d too few - keeping ring", s_spo2_cnt);
+    return;
+  }
+  int avg = (s_spo2_sum + s_spo2_cnt / 2) / s_spo2_cnt;
+  persist_write_int(KEY_SPO2_NIGHT_AVG, avg);
+  if (tick_time) {
+    char date[16];
+    snprintf(date, sizeof(date), "%04d-%02d-%02d", tick_time->tm_year + 1900, tick_time->tm_mon + 1, tick_time->tm_mday);
+    persist_write_data(KEY_SPO2_NIGHT_DATE, date, (uint16_t)(strlen(date) + 1));
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "spo2_night_end avg %d cnt %d date %s", avg, s_spo2_cnt, date);
+  } else {
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "spo2_night_end avg %d cnt %d (timestamp unavailable)", avg, s_spo2_cnt);
+  }
+  s_spo2_sum = 0;
+  s_spo2_cnt = 0;
+  persist_write_int(KEY_SPO2_RING_SUM, 0);
+  persist_write_int(KEY_SPO2_RING_CNT, 0);
+}
+#endif
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   // Authoritative sleep state each tick: the 10-minute idle window can no
@@ -237,6 +310,24 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   if (active && s_finalized) {
     s_finalized = false;
   }
+
+#if PBL_API_EXISTS(health_service_peek_spo2_percent)
+  // SpO2 overnight average is independent of HRV bursts/session gating.
+  if (!active && s_spo2_cnt > 0 && !s_spo2_finalized) {
+    s_spo2_finalized = true;
+    spo2_night_end(tick_time);
+  } else if (!active && s_spo2_cnt == 0 && !s_spo2_restore_done) {
+    s_spo2_restore_done = true;
+    restore_spo2();
+    if (s_spo2_cnt > 0) {
+      s_spo2_finalized = true;
+      spo2_night_end(tick_time);
+    }
+  }
+  if (active && s_spo2_finalized) {
+    s_spo2_finalized = false;
+  }
+#endif
 }
 #endif
 
@@ -244,6 +335,9 @@ int main(void) {
 #if PBL_API_EXISTS(health_service_peek_hrv_ppi_ms)
   APP_LOG(APP_LOG_LEVEL_DEBUG, "worker start with HRV API");
   restore_bursts();
+#if PBL_API_EXISTS(health_service_peek_spo2_percent)
+  restore_spo2();
+#endif
   health_service_events_subscribe(hrv_event_handler, NULL);
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   time_t now = time(NULL);

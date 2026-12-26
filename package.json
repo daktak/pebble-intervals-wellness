@@ -1,7 +1,7 @@
 {
   "name": "pebble-intervals-wellness",
   "author": "daktak",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "keywords": [
     "pebble-app",
     "intervals",
@@ -44,6 +44,7 @@
       "Y_QUALITY",
       "Y_HRV",
       "Y_HRVSDNN",
+      "Y_SPO2",
       "Y_DATE",
       "T_STEPS",
       "T_SLEEP",
@@ -53,6 +54,7 @@
       "T_QUALITY",
       "T_HRV",
       "T_HRVSDNN",
+      "T_SPO2",
       "T_DATE",
       "CMD",
       "STATUS",

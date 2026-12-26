@@ -8,5 +8,6 @@ typedef struct {
   int sleepQuality;
   int hrv;
   int hrvSDNN;
+  int spo2;
   char date[12];
 } WellnessDay;
